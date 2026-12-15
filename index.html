@@ -1,0 +1,2025 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RepoLens AI — GitHub README Auditor &amp; Documentation Generator</title>
+  <meta name="description" content="Interactive dark-mode GitHub README auditor, security hygiene scanner, and AI documentation generator prototype." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
+          },
+          colors: {
+            canvas: '#090D16',
+            surface: '#0F1624',
+            elevated: '#141E30',
+            borderline: '#1E293B',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+
+    body {
+      background-color: #090D16;
+      background-image:
+        radial-gradient(circle at 15% 0%, rgba(56, 189, 248, 0.08), transparent 36%),
+        radial-gradient(circle at 85% 10%, rgba(16, 185, 129, 0.06), transparent 32%),
+        linear-gradient(to right, rgba(30, 41, 59, 0.16) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(30, 41, 59, 0.16) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+    }
+
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #090D16;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1E293B;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #334155;
+    }
+
+    /* Rendered Markdown preview typography */
+    .md-preview h1 {
+      font-size: 1.55rem;
+      font-weight: 700;
+      color: #F8FAFC;
+      border-bottom: 1px solid #1E293B;
+      padding-bottom: 0.5rem;
+      margin-bottom: 1rem;
+      line-height: 1.3;
+    }
+    .md-preview h2 {
+      font-size: 1.15rem;
+      font-weight: 600;
+      color: #E2E8F0;
+      border-bottom: 1px solid rgba(30, 41, 59, 0.75);
+      padding-bottom: 0.35rem;
+      margin-top: 1.4rem;
+      margin-bottom: 0.7rem;
+    }
+    .md-preview h3 {
+      font-size: 1rem;
+      font-weight: 600;
+      color: #CBD5E1;
+      margin-top: 1.05rem;
+      margin-bottom: 0.45rem;
+    }
+    .md-preview p {
+      color: #94A3B8;
+      font-size: 0.875rem;
+      line-height: 1.65;
+      margin-bottom: 0.75rem;
+    }
+    .md-preview ul, .md-preview ol {
+      color: #94A3B8;
+      font-size: 0.875rem;
+      line-height: 1.6;
+      margin-bottom: 0.85rem;
+      padding-left: 1.35rem;
+    }
+    .md-preview ul { list-style-type: disc; }
+    .md-preview ol { list-style-type: decimal; }
+    .md-preview li { margin-bottom: 0.28rem; }
+    .md-preview blockquote {
+      border-left: 3px solid #38BDF8;
+      background: rgba(56, 189, 248, 0.08);
+      padding: 0.65rem 0.9rem;
+      border-radius: 0 0.5rem 0.5rem 0;
+      margin: 0.85rem 0;
+      color: #CBD5E1;
+      font-size: 0.85rem;
+    }
+    .md-preview blockquote.callout-warn {
+      border-left-color: #F59E0B;
+      background: rgba(245, 158, 11, 0.08);
+    }
+    .md-preview blockquote p:last-child {
+      margin-bottom: 0;
+    }
+    .md-preview pre {
+      background: #060911;
+      border: 1px solid #1E293B;
+      border-radius: 0.5rem;
+      padding: 0.85rem 1rem;
+      overflow-x: auto;
+      margin: 0.85rem 0;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+      line-height: 1.55;
+      color: #E2E8F0;
+    }
+    .md-preview code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8em;
+      background: rgba(30, 41, 59, 0.75);
+      color: #7DD3FC;
+      padding: 0.12rem 0.35rem;
+      border-radius: 0.25rem;
+    }
+    .md-preview pre code {
+      background: transparent;
+      color: inherit;
+      padding: 0;
+      font-size: inherit;
+    }
+    .md-preview table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 0.9rem 0;
+      font-size: 0.82rem;
+    }
+    .md-preview th, .md-preview td {
+      border: 1px solid #1E293B;
+      padding: 0.5rem 0.7rem;
+      text-align: left;
+    }
+    .md-preview th {
+      background: #141E30;
+      color: #E2E8F0;
+      font-weight: 600;
+    }
+    .md-preview td {
+      color: #94A3B8;
+    }
+    .md-preview a {
+      color: #38BDF8;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+    .md-preview a:hover {
+      color: #7DD3FC;
+    }
+    .md-preview hr {
+      border: 0;
+      border-top: 1px solid #1E293B;
+      margin: 1.1rem 0;
+    }
+    .md-preview img {
+      max-width: 100%;
+      border-radius: 0.375rem;
+      display: inline-block;
+      margin: 0.15rem 0.25rem 0.15rem 0;
+    }
+  </style>
+</head>
+<body class="min-h-screen text-slate-200 font-sans antialiased selection:bg-sky-500/30 selection:text-sky-100">
+  <!-- Top Sticky Header -->
+  <header class="sticky top-0 z-30 border-b border-borderline bg-canvas/85 backdrop-blur-md">
+    <div class="max-w-[1480px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-sky-500/25 to-emerald-500/20 border border-sky-400/30 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <polyline points="14 2 14 8 20 8" />
+            <path d="M9.5 14.5 11 16l3.5-3.5" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="font-semibold tracking-tight text-slate-100 text-base sm:text-lg truncate">RepoLens AI</span>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-mono bg-slate-800/90 text-sky-300 border border-slate-700">v1.0-proto</span>
+          </div>
+          <p class="text-xs text-slate-400 truncate">GitHub README Auditor &amp; Documentation Generator</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+        <span id="modePill" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-amber-500/10 text-amber-300 border-amber-500/30">
+          <span id="modeDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span id="modeLabel">Deterministic Mode</span>
+        </span>
+
+        <span id="githubAuthPill" class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono border border-slate-700 bg-slate-800/70 text-slate-300">
+          GitHub: Public API
+        </span>
+
+        <button
+          id="openSettingsBtn"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-surface hover:bg-elevated text-slate-200 border border-borderline hover:border-slate-600 transition-colors"
+        >
+          <svg class="w-3.5 h-3.5 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+          <span>API Settings</span>
+        </button>
+
+        <span class="hidden lg:inline-flex items-center gap-1 text-[11px] font-mono text-slate-400 border border-borderline bg-surface px-2 py-1 rounded-md">
+          <kbd class="text-slate-200">Ctrl</kbd>+<kbd class="text-slate-200">Enter</kbd>
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-[1480px] mx-auto px-4 sm:px-6 py-5 space-y-4">
+    <!-- Input & Controls Toolbar -->
+    <section class="rounded-xl border border-borderline bg-surface/95 p-4 shadow-lg shadow-black/25 space-y-3">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-end">
+        <div class="lg:col-span-5">
+          <label for="repoInput" class="block text-xs font-medium text-slate-300 mb-1.5">
+            Target Repository (<span class="font-mono text-sky-400">owner/repo</span> atau URL GitHub)
+          </label>
+          <div class="relative">
+            <span class="absolute inset-y-0 left-3 flex items-center text-slate-500 pointer-events-none">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path fill-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" clip-rule="evenodd" />
+              </svg>
+            </span>
+            <input
+              id="repoInput"
+              type="text"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="zhayyn/juru-website"
+              class="w-full pl-9 pr-3 py-2.5 rounded-lg bg-canvas border border-borderline focus:border-sky-400 focus:ring-1 focus:ring-sky-400/40 outline-none text-sm font-mono text-slate-100 placeholder:text-slate-500"
+            />
+          </div>
+        </div>
+
+        <div class="lg:col-span-3">
+          <label for="statusSelect" class="block text-xs font-medium text-slate-300 mb-1.5">
+            Target Klasifikasi Repo
+          </label>
+          <select
+            id="statusSelect"
+            class="w-full px-3 py-2.5 rounded-lg bg-canvas border border-borderline focus:border-sky-400 focus:ring-1 focus:ring-sky-400/40 outline-none text-sm text-slate-100"
+          >
+            <option value="flagship">Flagship / Pin</option>
+            <option value="cleanup">Perlu Dirapikan</option>
+            <option value="archive">Arsip Lama (Archive)</option>
+            <option value="private">Internal / Private</option>
+          </select>
+        </div>
+
+        <div class="lg:col-span-2">
+          <span class="block text-xs font-medium text-slate-300 mb-1.5">Bahasa README</span>
+          <div class="grid grid-cols-2 rounded-lg bg-canvas border border-borderline p-0.5">
+            <button
+              id="langIdBtn"
+              type="button"
+              data-lang="id"
+              class="py-2 rounded-md text-xs font-semibold transition-colors bg-sky-500/20 text-sky-300 border border-sky-400/40"
+            >
+              ID
+            </button>
+            <button
+              id="langEnBtn"
+              type="button"
+              data-lang="en"
+              class="py-2 rounded-md text-xs font-semibold transition-colors text-slate-400 hover:text-slate-200 border border-transparent"
+            >
+              EN
+            </button>
+          </div>
+        </div>
+
+        <div class="lg:col-span-2">
+          <button
+            id="auditBtn"
+            type="button"
+            class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-sky-500 hover:bg-sky-400 active:bg-sky-600 disabled:opacity-60 disabled:cursor-not-allowed text-slate-950 font-semibold text-sm transition-colors shadow-sm shadow-sky-500/25"
+          >
+            <svg id="auditSpinner" class="hidden w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" class="opacity-25"></circle>
+              <path d="M21 12a9 9 0 0 0-9-9" class="opacity-90"></path>
+            </svg>
+            <span id="auditBtnText">Audit &amp; Generate</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Preset Quick Pills & Live Status -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-borderline/70">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-xs text-slate-400 mr-1">Preset Flagship:</span>
+          <button type="button" data-preset="zhayyn/juru-website" class="preset-pill px-2.5 py-1 rounded-md text-xs font-mono bg-canvas hover:bg-elevated border border-borderline text-slate-300 hover:text-sky-300 transition-colors">zhayyn/juru-website</button>
+          <button type="button" data-preset="zhayyn/juru-speedtest" class="preset-pill px-2.5 py-1 rounded-md text-xs font-mono bg-canvas hover:bg-elevated border border-borderline text-slate-300 hover:text-sky-300 transition-colors">zhayyn/juru-speedtest</button>
+          <button type="button" data-preset="zhayyn/ppid" class="preset-pill px-2.5 py-1 rounded-md text-xs font-mono bg-canvas hover:bg-elevated border border-borderline text-slate-300 hover:text-sky-300 transition-colors">zhayyn/ppid</button>
+          <button type="button" data-preset="zhayyn/SenopaTEA" class="preset-pill px-2.5 py-1 rounded-md text-xs font-mono bg-canvas hover:bg-elevated border border-borderline text-slate-300 hover:text-sky-300 transition-colors">zhayyn/SenopaTEA</button>
+        </div>
+
+        <span id="sourceBadge" class="text-xs font-mono text-slate-400">Siap mengaudit repositori</span>
+      </div>
+    </section>
+
+    <!-- Notification / Fallback Banner -->
+    <div id="statusBanner" class="hidden rounded-xl border px-4 py-3 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <span id="statusBannerIcon" class="shrink-0"></span>
+        <span id="statusBannerText" class="truncate sm:whitespace-normal"></span>
+      </div>
+      <button id="retryLiveBtn" type="button" class="hidden px-2.5 py-1 rounded-md text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 transition-colors">
+        Retry Live API
+      </button>
+    </div>
+
+    <!-- Dual Pane Workspace -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <!-- LEFT PANE: Auditor Score, Pillars & Checklist -->
+      <div class="lg:col-span-5 space-y-4">
+        <!-- Score Card -->
+        <div class="rounded-xl border border-borderline bg-surface/95 p-4 sm:p-5 space-y-4 shadow-lg shadow-black/20">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <h1 id="repoTitle" class="text-base sm:text-lg font-semibold text-slate-100 font-mono truncate">zhayyn/juru-website</h1>
+                <span id="repoVisibilityBadge" class="px-2 py-0.5 rounded-full text-[11px] font-mono bg-slate-800 text-slate-300 border border-slate-700">Public</span>
+              </div>
+              <p id="repoDescriptionDisplay" class="text-xs text-slate-400 mt-1 line-clamp-2">Memuat deskripsi repositori...</p>
+            </div>
+
+            <!-- Score Dial Box -->
+            <div class="shrink-0 flex items-center gap-2.5 bg-canvas border border-borderline rounded-xl px-3 py-2">
+              <div class="text-right">
+                <div class="text-[10px] uppercase tracking-wider text-slate-400">Audit Score</div>
+                <div class="flex items-baseline gap-1 justify-end">
+                  <span id="totalScoreValue" class="text-2xl font-bold font-mono text-slate-100">--</span>
+                  <span class="text-xs font-mono text-slate-500">/100</span>
+                </div>
+              </div>
+              <div id="gradeBadge" class="w-10 h-10 rounded-lg flex items-center justify-center font-mono font-bold text-base border border-slate-700 bg-slate-800 text-slate-200">
+                --
+              </div>
+            </div>
+          </div>
+
+          <!-- Quick Telemetry Chips -->
+          <div id="repoMetaChips" class="flex flex-wrap gap-2 text-xs font-mono text-slate-300">
+            <span class="px-2 py-1 rounded-md bg-canvas border border-borderline">Lang: --</span>
+            <span class="px-2 py-1 rounded-md bg-canvas border border-borderline">Stars: --</span>
+            <span class="px-2 py-1 rounded-md bg-canvas border border-borderline">License: --</span>
+            <span class="px-2 py-1 rounded-md bg-canvas border border-borderline">Files: --</span>
+          </div>
+
+          <!-- 5 Audit Pillars -->
+          <div class="space-y-3 pt-2 border-t border-borderline/80">
+            <div class="flex items-center justify-between">
+              <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-300">5 Pilar Evaluasi (Maks. 20/pilar)</h2>
+              <span id="pillarSummaryText" class="text-[11px] font-mono text-slate-400">Deterministic ruleset</span>
+            </div>
+            <div id="pillarsContainer" class="space-y-2.5"></div>
+          </div>
+        </div>
+
+        <!-- Severity Checklist Card -->
+        <div class="rounded-xl border border-borderline bg-surface/95 p-4 sm:p-5 space-y-3 shadow-lg shadow-black/20">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-300">Checklist Temuan &amp; Keamanan</h2>
+            <div id="severityCounts" class="flex items-center gap-1.5 text-[11px] font-mono"></div>
+          </div>
+          <div id="findingsList" class="space-y-2 max-h-[430px] overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+
+      <!-- RIGHT PANE: Output Studio (Preview / Raw / Metadata & Commit) -->
+      <div class="lg:col-span-7 rounded-xl border border-borderline bg-surface/95 flex flex-col shadow-lg shadow-black/20 overflow-hidden">
+        <!-- Studio Toolbar -->
+        <div class="px-4 py-3 border-b border-borderline bg-elevated/50 flex flex-wrap items-center justify-between gap-2">
+          <!-- Tabs -->
+          <div class="inline-flex items-center rounded-lg bg-canvas border border-borderline p-0.5">
+            <button type="button" data-tab="preview" class="studio-tab px-3 py-1.5 rounded-md text-xs font-medium bg-sky-500/20 text-sky-300 border border-sky-400/35">
+              Rendered Preview
+            </button>
+            <button type="button" data-tab="raw" class="studio-tab px-3 py-1.5 rounded-md text-xs font-medium text-slate-400 hover:text-slate-200 border border-transparent">
+              Raw Markdown
+            </button>
+            <button type="button" data-tab="metadata" class="studio-tab px-3 py-1.5 rounded-md text-xs font-medium text-slate-400 hover:text-slate-200 border border-transparent">
+              Metadata &amp; Commit
+            </button>
+          </div>
+
+          <!-- Output Action Buttons -->
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button
+              id="generateAiBtn"
+              type="button"
+              class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/35 transition-colors disabled:opacity-60"
+            >
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z" />
+              </svg>
+              <span id="generateAiBtnText">Generate with Gemini AI</span>
+            </button>
+
+            <button
+              id="copyMdBtn"
+              type="button"
+              class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-canvas hover:bg-elevated text-slate-200 border border-borderline transition-colors"
+            >
+              Copy MD
+            </button>
+
+            <button
+              id="downloadMdBtn"
+              type="button"
+              class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-canvas hover:bg-elevated text-slate-200 border border-borderline transition-colors"
+            >
+              Download README.md
+            </button>
+
+            <button
+              id="exportJsonBtn"
+              type="button"
+              class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-canvas hover:bg-elevated text-slate-200 border border-borderline transition-colors"
+            >
+              Export JSON
+            </button>
+          </div>
+        </div>
+
+        <!-- Draft Info Strip -->
+        <div class="px-4 py-2 border-b border-borderline/70 bg-canvas/60 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-400">
+          <div class="flex items-center gap-2">
+            <span id="draftOriginBadge" class="px-2 py-0.5 rounded bg-slate-800 text-sky-300 border border-slate-700">Deterministic Draft</span>
+            <button id="restoreOrigReadmeBtn" type="button" class="hidden text-slate-400 hover:text-sky-300 underline underline-offset-2">
+              Lihat README Asli Repo
+            </button>
+          </div>
+          <div id="markdownCounters" class="flex items-center gap-3">
+            <span>0 lines</span>
+            <span>0 words</span>
+            <span>0 chars</span>
+          </div>
+        </div>
+
+        <!-- Tab Content: Rendered Preview -->
+        <div id="tab-preview" class="tab-panel p-5 min-h-[540px] max-h-[680px] overflow-y-auto">
+          <article id="markdownPreviewEl" class="md-preview"></article>
+        </div>
+
+        <!-- Tab Content: Raw Markdown Editor -->
+        <div id="tab-raw" class="tab-panel hidden p-4 min-h-[540px]">
+          <textarea
+            id="rawMarkdownEditor"
+            spellcheck="false"
+            class="w-full h-[540px] p-4 rounded-lg bg-canvas border border-borderline focus:border-sky-400 outline-none font-mono text-xs leading-relaxed text-slate-200 resize-y"
+            aria-label="Raw Markdown Editor"
+          ></textarea>
+        </div>
+
+        <!-- Tab Content: Metadata & Conventional Commit -->
+        <div id="tab-metadata" class="tab-panel hidden p-5 min-h-[540px] max-h-[680px] overflow-y-auto space-y-5">
+          <!-- Suggested Description -->
+          <div class="rounded-lg border border-borderline bg-canvas p-4 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-300">Usulan GitHub Description</h3>
+              <button id="copyDescBtn" type="button" class="px-2 py-1 rounded text-[11px] font-mono bg-surface hover:bg-elevated border border-borderline text-sky-300">Copy Description</button>
+            </div>
+            <p id="suggestedDescriptionEl" class="text-sm text-slate-200 font-normal leading-relaxed"></p>
+          </div>
+
+          <!-- Suggested Topics -->
+          <div class="rounded-lg border border-borderline bg-canvas p-4 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-300">Usulan GitHub Topics (6–8 Tag)</h3>
+              <button id="copyTopicsBtn" type="button" class="px-2 py-1 rounded text-[11px] font-mono bg-surface hover:bg-elevated border border-borderline text-sky-300">Copy Topics CSV</button>
+            </div>
+            <div id="suggestedTopicsEl" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <!-- Recommended Conventional Commit -->
+          <div class="rounded-lg border border-borderline bg-canvas p-4 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-300">Draf Pesan Commit (Conventional Commits)</h3>
+              <button id="copyCommitBtn" type="button" class="px-2 py-1 rounded text-[11px] font-mono bg-surface hover:bg-elevated border border-borderline text-sky-300">Copy Commit</button>
+            </div>
+            <pre id="suggestedCommitEl" class="p-3 rounded-md bg-[#060911] border border-borderline font-mono text-xs text-emerald-300 whitespace-pre-wrap"></pre>
+          </div>
+
+          <!-- Antigravity Migration Guide Note -->
+          <div class="rounded-lg border border-sky-500/30 bg-sky-500/5 p-4 space-y-1.5">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-sky-300">Kesiapan Migrasi ke Google Antigravity / Backend Proxy</h3>
+            <p class="text-xs text-slate-300 leading-relaxed">
+              Seluruh kredensial dan endpoint dipisahkan di blok konstanta <code class="font-mono text-sky-300">APP_CONFIG</code> pada bagian paling atas script. Saat dipindahkan ke backend / Cloudflare Worker / Google Antigravity, pindahkan <code class="font-mono text-sky-300">GEMINI_API_KEY</code> dan <code class="font-mono text-sky-300">GITHUB_TOKEN</code> ke environment server lalu arahkan <code class="font-mono text-sky-300">GEMINI_ENDPOINT</code> ke endpoint proxy Anda.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- API Settings Modal -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+    <div class="w-full max-w-lg rounded-2xl border border-borderline bg-surface shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-borderline flex items-center justify-between">
+        <div>
+          <h2 id="settingsModalTitle" class="text-base font-semibold text-slate-100">API &amp; Runtime Configuration</h2>
+          <p class="text-xs text-slate-400">Hanya disimpan sementara di <code class="font-mono text-sky-300">sessionStorage</code> tab ini (hilang saat tab ditutup).</p>
+        </div>
+        <button id="closeSettingsBtn" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-elevated" aria-label="Tutup modal">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="settingsForm" class="p-5 space-y-4">
+        <div>
+          <label for="cfgGeminiKey" class="block text-xs font-medium text-slate-300 mb-1">
+            Gemini API Key <span class="text-slate-500 font-normal">(opsional, untuk AI rewrite langsung)</span>
+          </label>
+          <input
+            id="cfgGeminiKey"
+            type="password"
+            autocomplete="off"
+            placeholder="Kosongkan untuk Deterministic Mode..."
+            class="w-full px-3 py-2 rounded-lg bg-canvas border border-borderline focus:border-sky-400 outline-none text-xs font-mono text-slate-100"
+          />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="cfgGeminiModel" class="block text-xs font-medium text-slate-300 mb-1">Gemini Model</label>
+            <input
+              id="cfgGeminiModel"
+              type="text"
+              autocomplete="off"
+              placeholder="gemini-2.5-flash"
+              class="w-full px-3 py-2 rounded-lg bg-canvas border border-borderline focus:border-sky-400 outline-none text-xs font-mono text-slate-100"
+            />
+          </div>
+          <div>
+            <label for="cfgGithubToken" class="block text-xs font-medium text-slate-300 mb-1">GitHub Read-Only Token <span class="text-slate-500 font-normal">(opsional)</span></label>
+            <input
+              id="cfgGithubToken"
+              type="password"
+              autocomplete="off"
+              placeholder="Naikkan rate limit API (5000/jam)"
+              class="w-full px-3 py-2 rounded-lg bg-canvas border border-borderline focus:border-sky-400 outline-none text-xs font-mono text-slate-100"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label for="cfgGeminiEndpoint" class="block text-xs font-medium text-slate-300 mb-1">
+            Gemini Endpoint / Proxy URL
+          </label>
+          <input
+            id="cfgGeminiEndpoint"
+            type="url"
+            autocomplete="off"
+            placeholder="https://generativelanguage.googleapis.com/v1beta/models"
+            class="w-full px-3 py-2 rounded-lg bg-canvas border border-borderline focus:border-sky-400 outline-none text-xs font-mono text-slate-100"
+          />
+        </div>
+
+        <div class="rounded-lg bg-canvas border border-borderline p-3 text-[11px] text-slate-400 leading-relaxed">
+          <strong class="text-slate-200">Catatan Keamanan:</strong> Jangan pernah menanam API key asli ke kode HTML/JS saat di-push ke repositori publik. Prototype ini membaca konfigurasi dari <code class="font-mono text-sky-300">APP_CONFIG</code> + override <code class="font-mono text-sky-300">sessionStorage</code>.
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+          <button
+            id="clearSessionCfgBtn"
+            type="button"
+            class="px-3 py-2 rounded-lg text-xs font-medium text-rose-300 hover:bg-rose-500/10 border border-rose-500/30 transition-colors"
+          >
+            Hapus Session Key
+          </button>
+          <div class="flex items-center gap-2">
+            <button id="cancelSettingsBtn" type="button" class="px-3.5 py-2 rounded-lg text-xs font-medium bg-canvas hover:bg-elevated text-slate-300 border border-borderline">
+              Batal
+            </button>
+            <button type="submit" class="px-4 py-2 rounded-lg text-xs font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950">
+              Simpan ke Session
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Feedback -->
+  <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl border border-sky-400/35 bg-elevated/95 backdrop-blur-md text-xs font-medium text-slate-100 shadow-xl"></div>
+
+  <script>
+    // ==========================================================================
+    // 1. API & RUNTIME CONFIGURATION (PINDAHKAN KE ENV / BACKEND SAAT PRODUKSI)
+    // ==========================================================================
+    const APP_CONFIG = {
+      GEMINI_API_KEY: '', // Isi runtime lewat modal Settings atau proxy Google Antigravity / Worker
+      GEMINI_MODEL: 'gemini-2.5-flash',
+      GEMINI_ENDPOINT: 'https://generativelanguage.googleapis.com/v1beta/models',
+      GITHUB_TOKEN: '', // Opsional: PAT read-only untuk menaikkan rate-limit / repo private
+      GITHUB_API_BASE: 'https://api.github.com',
+      DEFAULT_REPO: 'zhayyn/juru-website',
+    };
+
+    const SESSION_KEYS = {
+      GEMINI_API_KEY: 'repolens_session_gemini_key',
+      GEMINI_MODEL: 'repolens_session_gemini_model',
+      GEMINI_ENDPOINT: 'repolens_session_gemini_endpoint',
+      GITHUB_TOKEN: 'repolens_session_github_token',
+    };
+
+    function getRuntimeConfig() {
+      const readSession = (key) => {
+        try {
+          return (window.sessionStorage && window.sessionStorage.getItem(key)) || '';
+        } catch (_) {
+          return '';
+        }
+      };
+
+      return {
+        GEMINI_API_KEY: (readSession(SESSION_KEYS.GEMINI_API_KEY) || APP_CONFIG.GEMINI_API_KEY).trim(),
+        GEMINI_MODEL: (readSession(SESSION_KEYS.GEMINI_MODEL) || APP_CONFIG.GEMINI_MODEL).trim(),
+        GEMINI_ENDPOINT: (readSession(SESSION_KEYS.GEMINI_ENDPOINT) || APP_CONFIG.GEMINI_ENDPOINT).replace(/\/+$/, ''),
+        GITHUB_TOKEN: (readSession(SESSION_KEYS.GITHUB_TOKEN) || APP_CONFIG.GITHUB_TOKEN).trim(),
+        GITHUB_API_BASE: APP_CONFIG.GITHUB_API_BASE.replace(/\/+$/, ''),
+        DEFAULT_REPO: APP_CONFIG.DEFAULT_REPO,
+      };
+    }
+
+    // ==========================================================================
+    // 2. BUILT-IN OFFLINE / RATE-LIMIT DEMO SNAPSHOTS (SAFE PUBLIC DATA ONLY)
+    // ==========================================================================
+    const DEMO_SNAPSHOTS = {
+      'zhayyn/juru-website': {
+        repoMeta: {
+          full_name: 'zhayyn/juru-website',
+          name: 'juru-website',
+          private: false,
+          html_url: 'https://github.com/zhayyn/juru-website',
+          homepage: 'https://website.juru.ai.id',
+          description: 'Interactive web company profile and studio showcase built with modern TypeScript and React.',
+          topics: ['react', 'typescript', 'vite', 'tailwindcss', 'portfolio', 'company-profile'],
+          language: 'TypeScript',
+          license: { spdx_id: 'MIT', name: 'MIT License' },
+          default_branch: 'main',
+          stargazers_count: 1,
+          forks_count: 0,
+          pushed_at: '2026-12-10T08:00:00Z',
+          archived: false,
+          fork: false,
+        },
+        languages: { TypeScript: 68420, CSS: 12300, HTML: 2150 },
+        treePaths: [
+          '.gitignore',
+          'LICENSE',
+          'README.md',
+          'index.html',
+          'package.json',
+          'tsconfig.json',
+          'vite.config.ts',
+          'tailwind.config.js',
+          'src/App.tsx',
+          'src/main.tsx',
+          'src/components/Hero.tsx',
+          'src/components/Showcase.tsx',
+          '.github/workflows/deploy.yml',
+        ],
+        readmeText: `# Juru Website\n\nInteractive digital studio showcase built with React, TypeScript, and Vite.\n\n## Fitur Utama\n- Landing page modern & responsif\n- Showcase proyek dan layanan digital\n\n## Instalasi\n\`\`\`bash\nnpm install\nnpm run dev\n\`\`\`\n\n## Screenshots / Demo\n- Live site: https://website.juru.ai.id\n`,
+      },
+      'zhayyn/juru-speedtest': {
+        repoMeta: {
+          full_name: 'zhayyn/juru-speedtest',
+          name: 'juru-speedtest',
+          private: false,
+          html_url: 'https://github.com/zhayyn/juru-speedtest',
+          homepage: '',
+          description: 'Web-based network speed test and diagnostic dashboard powered by React, TypeScript, and Firebase.',
+          topics: ['speedtest', 'network-diagnostics', 'react', 'typescript', 'firebase', 'tailwindcss'],
+          language: 'TypeScript',
+          license: { spdx_id: 'MIT', name: 'MIT License' },
+          default_branch: 'main',
+          stargazers_count: 0,
+          forks_count: 0,
+          pushed_at: '2026-12-09T11:20:00Z',
+          archived: false,
+          fork: false,
+        },
+        languages: { TypeScript: 54100, CSS: 7800, HTML: 1850 },
+        treePaths: [
+          '.env.example',
+          '.gitignore',
+          'LICENSE',
+          'README.md',
+          'package.json',
+          'tsconfig.json',
+          'vite.config.ts',
+          'src/App.tsx',
+          'src/hooks/useAccount.ts',
+          'src/lib/firebase.ts',
+          'src/components/SpeedGauge.tsx',
+        ],
+        readmeText: `# Juru Speedtest\n\nAplikasi uji kecepatan jaringan & latency berbasis web dengan pelaporan riwayat pengujian.\n\n## Tech Stack\n- React + TypeScript + Vite\n- Firebase Auth & Firestore (via VITE_FIREBASE_* env)\n\n## Instalasi\n\`\`\`bash\ncp .env.example .env.local\nnpm install\nnpm run dev\n\`\`\`\n`,
+      },
+      'zhayyn/ppid': {
+        repoMeta: {
+          full_name: 'zhayyn/ppid',
+          name: 'ppid',
+          private: false,
+          html_url: 'https://github.com/zhayyn/ppid',
+          homepage: '',
+          description: 'Public information portal (PPID) web application for transparent institutional document access.',
+          topics: ['ppid', 'public-information', 'php', 'laravel', 'blade', 'egov'],
+          language: 'PHP',
+          license: { spdx_id: 'MIT', name: 'MIT License' },
+          default_branch: 'main',
+          stargazers_count: 0,
+          forks_count: 0,
+          pushed_at: '2026-12-08T14:30:00Z',
+          archived: false,
+          fork: false,
+        },
+        languages: { PHP: 92400, Blade: 41200, JavaScript: 15800 },
+        treePaths: [
+          '.env.example',
+          '.gitignore',
+          'LICENSE',
+          'README.md',
+          'composer.json',
+          'package.json',
+          'artisan',
+          'app/Http/Controllers/InfoPublikController.php',
+          'routes/web.php',
+          'resources/views/home.blade.php',
+        ],
+        readmeText: `# Portal PPID\n\nSistem portal layanan keterbukaan informasi publik berbasis Laravel.\n\n## Fitur Utama\n- Katalog DIP (Daftar Informasi Publik)\n- Formulir permohonan informasi daring\n\n## Instalasi\n\`\`\`bash\ncomposer install\ncp .env.example .env\nphp artisan key:generate\nphp artisan serve\n\`\`\`\n`,
+      },
+      'zhayyn/SenopaTEA': {
+        repoMeta: {
+          full_name: 'zhayyn/SenopaTEA',
+          name: 'SenopaTEA',
+          private: false,
+          html_url: 'https://github.com/zhayyn/SenopaTEA',
+          homepage: '',
+          description: 'Automated WhatsApp notification and customer-service assistant powered by Node.js.',
+          topics: ['nodejs', 'whatsapp-bot', 'automation', 'ai-agent', 'service-desk'],
+          language: 'JavaScript',
+          license: { spdx_id: 'MIT', name: 'MIT License' },
+          default_branch: 'main',
+          stargazers_count: 1,
+          forks_count: 0,
+          pushed_at: '2026-12-07T09:15:00Z',
+          archived: false,
+          fork: false,
+        },
+        languages: { JavaScript: 38200, Shell: 1900 },
+        treePaths: [
+          '.env.example',
+          '.gitignore',
+          'LICENSE',
+          'README.md',
+          'package.json',
+          'index.js',
+          'src/handlers/messageHandler.js',
+          'src/services/replyEngine.js',
+        ],
+        readmeText: `# SenopaTEA\n\nAsisten layanan otomatis & notifikasi WhatsApp berbasis Node.js.\n\n## Prasyarat\n- Node.js 18+\n\n## Menjalankan Lokal\n\`\`\`bash\nnpm install\nnpm start\n\`\`\`\n`,
+      },
+    };
+
+    // ==========================================================================
+    // 3. APPLICATION STATE
+    // ==========================================================================
+    const appState = {
+      repoSlug: APP_CONFIG.DEFAULT_REPO,
+      targetStatus: 'flagship',
+      lang: 'id',
+      activeTab: 'preview',
+      dataSource: 'idle', // 'live' | 'snapshot' | 'idle'
+      fallbackReason: '',
+      repoBundle: null,
+      auditResult: null,
+      markdownText: '',
+      draftOrigin: 'deterministic', // 'deterministic' | 'gemini' | 'original' | 'edited'
+      metadataDraft: {
+        description: '',
+        topics: [],
+        commitMessage: '',
+      },
+      isLoading: false,
+    };
+
+    // ==========================================================================
+    // 4. DOM REFERENCES & UTILITIES
+    // ==========================================================================
+    const el = {
+      modePill: document.getElementById('modePill'),
+      modeDot: document.getElementById('modeDot'),
+      modeLabel: document.getElementById('modeLabel'),
+      githubAuthPill: document.getElementById('githubAuthPill'),
+      openSettingsBtn: document.getElementById('openSettingsBtn'),
+      repoInput: document.getElementById('repoInput'),
+      statusSelect: document.getElementById('statusSelect'),
+      langIdBtn: document.getElementById('langIdBtn'),
+      langEnBtn: document.getElementById('langEnBtn'),
+      auditBtn: document.getElementById('auditBtn'),
+      auditSpinner: document.getElementById('auditSpinner'),
+      auditBtnText: document.getElementById('auditBtnText'),
+      sourceBadge: document.getElementById('sourceBadge'),
+      statusBanner: document.getElementById('statusBanner'),
+      statusBannerIcon: document.getElementById('statusBannerIcon'),
+      statusBannerText: document.getElementById('statusBannerText'),
+      retryLiveBtn: document.getElementById('retryLiveBtn'),
+      repoTitle: document.getElementById('repoTitle'),
+      repoVisibilityBadge: document.getElementById('repoVisibilityBadge'),
+      repoDescriptionDisplay: document.getElementById('repoDescriptionDisplay'),
+      totalScoreValue: document.getElementById('totalScoreValue'),
+      gradeBadge: document.getElementById('gradeBadge'),
+      repoMetaChips: document.getElementById('repoMetaChips'),
+      pillarsContainer: document.getElementById('pillarsContainer'),
+      severityCounts: document.getElementById('severityCounts'),
+      findingsList: document.getElementById('findingsList'),
+      generateAiBtn: document.getElementById('generateAiBtn'),
+      generateAiBtnText: document.getElementById('generateAiBtnText'),
+      copyMdBtn: document.getElementById('copyMdBtn'),
+      downloadMdBtn: document.getElementById('downloadMdBtn'),
+      exportJsonBtn: document.getElementById('exportJsonBtn'),
+      draftOriginBadge: document.getElementById('draftOriginBadge'),
+      restoreOrigReadmeBtn: document.getElementById('restoreOrigReadmeBtn'),
+      markdownCounters: document.getElementById('markdownCounters'),
+      markdownPreviewEl: document.getElementById('markdownPreviewEl'),
+      rawMarkdownEditor: document.getElementById('rawMarkdownEditor'),
+      suggestedDescriptionEl: document.getElementById('suggestedDescriptionEl'),
+      suggestedTopicsEl: document.getElementById('suggestedTopicsEl'),
+      suggestedCommitEl: document.getElementById('suggestedCommitEl'),
+      copyDescBtn: document.getElementById('copyDescBtn'),
+      copyTopicsBtn: document.getElementById('copyTopicsBtn'),
+      copyCommitBtn: document.getElementById('copyCommitBtn'),
+      settingsModal: document.getElementById('settingsModal'),
+      closeSettingsBtn: document.getElementById('closeSettingsBtn'),
+      cancelSettingsBtn: document.getElementById('cancelSettingsBtn'),
+      clearSessionCfgBtn: document.getElementById('clearSessionCfgBtn'),
+      settingsForm: document.getElementById('settingsForm'),
+      cfgGeminiKey: document.getElementById('cfgGeminiKey'),
+      cfgGeminiModel: document.getElementById('cfgGeminiModel'),
+      cfgGithubToken: document.getElementById('cfgGithubToken'),
+      cfgGeminiEndpoint: document.getElementById('cfgGeminiEndpoint'),
+      toastEl: document.getElementById('toastEl'),
+    };
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function sanitizeUrl(rawUrl) {
+      const trimmed = String(rawUrl ?? '').trim();
+      if (!trimmed) return '#';
+      if (/^(https?:\/\/|#|\/|\.\.?\/)/i.test(trimmed)) {
+        return trimmed;
+      }
+      return '#';
+    }
+
+    function normalizeRepoSlug(rawInput) {
+      let clean = String(rawInput ?? '').trim();
+      clean = clean.replace(/^https?:\/\/(www\.)?github\.com\//i, '');
+      clean = clean.replace(/\.git$/i, '');
+      clean = clean.replace(/^\/+|\/+$/g, '');
+      const parts = clean.split('/').filter(Boolean);
+      if (parts.length >= 2) {
+        return `${parts[0]}/${parts[1]}`;
+      }
+      return '';
+    }
+
+    function decodeBase64Utf8(base64Str) {
+      try {
+        const clean = String(base64Str || '').replace(/\s+/g, '');
+        const binary = atob(clean);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i += 1) {
+          bytes[i] = binary.charCodeAt(i);
+        }
+        return new TextDecoder('utf-8').decode(bytes);
+      } catch (_) {
+        return '';
+      }
+    }
+
+    let toastTimer = null;
+    function showToast(message) {
+      el.toastEl.textContent = message;
+      el.toastEl.classList.remove('hidden');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.toastEl.classList.add('hidden');
+      }, 2800);
+    }
+
+    async function copyText(text, label) {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+        } else {
+          const temp = document.createElement('textarea');
+          temp.value = text;
+          temp.style.position = 'fixed';
+          temp.style.opacity = '0';
+          document.body.appendChild(temp);
+          temp.select();
+          document.execCommand('copy');
+          document.body.removeChild(temp);
+        }
+        showToast(`${label} berhasil disalin.`);
+      } catch (_) {
+        showToast(`Gagal menyalin ${label}.`);
+      }
+    }
+
+    // ==========================================================================
+    // 5. XSS-SAFE MARKDOWN RENDERER
+    // ==========================================================================
+    function renderInlineMarkdown(escapedLine) {
+      let out = escapedLine;
+      // Inline code first with placeholder tokens so nested syntax inside code is untouched
+      const codeSpans = [];
+      out = out.replace(/`([^`]+)`/g, (_, code) => {
+        const idx = codeSpans.length;
+        codeSpans.push(`<code>${code}</code>`);
+        return `\u0000CODE${idx}\u0000`;
+      });
+
+      // Images: ![alt](url)
+      out = out.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+&quot;[^&]*&quot;)?\)/g, (_, alt, url) => {
+        const safeHref = escapeHtml(sanitizeUrl(url.replace(/&amp;/g, '&')));
+        return `<img src="${safeHref}" alt="${alt}" loading="lazy" />`;
+      });
+
+      // Links: [text](url)
+      out = out.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, url) => {
+        const safeHref = escapeHtml(sanitizeUrl(url.replace(/&amp;/g, '&')));
+        return `<a href="${safeHref}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+      });
+
+      // Bold & Italic
+      out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+      out = out.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+
+      // Restore inline code tokens
+      out = out.replace(/\u0000CODE(\d+)\u0000/g, (_, idx) => codeSpans[Number(idx)] || '');
+      return out;
+    }
+
+    function renderMarkdownSafe(markdown) {
+      const lines = String(markdown || '').replace(/\r\n/g, '\n').split('\n');
+      const html = [];
+      let i = 0;
+
+      while (i < lines.length) {
+        const line = lines[i];
+        const trimmed = line.trim();
+
+        // Fenced code blocks
+        if (/^```/.test(trimmed)) {
+          const lang = escapeHtml(trimmed.slice(3).trim());
+          const codeLines = [];
+          i += 1;
+          while (i < lines.length && !/^```/.test(lines[i].trim())) {
+            codeLines.push(escapeHtml(lines[i]));
+            i += 1;
+          }
+          i += 1; // skip closing fence
+          html.push(`<pre><code${lang ? ` class="language-${lang}"` : ''}>${codeLines.join('\n')}</code></pre>`);
+          continue;
+        }
+
+        // Empty line
+        if (!trimmed) {
+          i += 1;
+          continue;
+        }
+
+        // Horizontal rule
+        if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
+          html.push('<hr />');
+          i += 1;
+          continue;
+        }
+
+        // Headings h1..h6
+        const headingMatch = trimmed.match(/^(#{1,6})\s+(.+)$/);
+        if (headingMatch) {
+          const level = headingMatch[1].length;
+          const content = renderInlineMarkdown(escapeHtml(headingMatch[2]));
+          html.push(`<h${level}>${content}</h${level}>`);
+          i += 1;
+          continue;
+        }
+
+        // Blockquotes (including GitHub alerts)
+        if (/^>\s?/.test(trimmed)) {
+          const quoteLines = [];
+          let isWarn = false;
+          while (i < lines.length && /^>\s?/.test(lines[i].trim())) {
+            let content = lines[i].trim().replace(/^>\s?/, '');
+            if (/^\[!(WARNING|CAUTION|IMPORTANT)\]/i.test(content)) {
+              isWarn = true;
+              content = content.replace(/^\[!(WARNING|CAUTION|IMPORTANT)\]\s*/i, 'Important: ');
+            } else if (/^\[!(NOTE|TIP)\]/i.test(content)) {
+              content = content.replace(/^\[!(NOTE|TIP)\]\s*/i, 'Note: ');
+            }
+            quoteLines.push(renderInlineMarkdown(escapeHtml(content)));
+            i += 1;
+          }
+          html.push(`<blockquote${isWarn ? ' class="callout-warn"' : ''}><p>${quoteLines.join('<br />')}</p></blockquote>`);
+          continue;
+        }
+
+        // Markdown Table
+        if (
+          trimmed.startsWith('|') &&
+          i + 1 < lines.length &&
+          /^\|?\s*[:\-| ]+\s*\|?$/.test(lines[i + 1].trim()) &&
+          lines[i + 1].includes('-')
+        ) {
+          const splitRow = (rowStr) =>
+            rowStr
+              .trim()
+              .replace(/^\|/, '')
+              .replace(/\|$/, '')
+              .split('|')
+              .map((cell) => renderInlineMarkdown(escapeHtml(cell.trim())));
+
+          const headers = splitRow(trimmed);
+          i += 2; // skip header & divider
+          const rows = [];
+          while (i < lines.length && lines[i].trim().startsWith('|')) {
+            rows.push(splitRow(lines[i]));
+            i += 1;
+          }
+          const thead = `<thead><tr>${headers.map((h) => `<th>${h}</th>`).join('')}</tr></thead>`;
+          const tbody = `<tbody>${rows
+            .map((r) => `<tr>${headers.map((_, colIdx) => `<td>${r[colIdx] || ''}</td>`).join('')}</tr>`)
+            .join('')}</tbody>`;
+          html.push(`<table>${thead}${tbody}</table>`);
+          continue;
+        }
+
+        // Unordered list
+        if (/^[-*+]\s+/.test(trimmed)) {
+          const items = [];
+          while (i < lines.length && /^[-*+]\s+/.test(lines[i].trim())) {
+            const itemText = lines[i].trim().replace(/^[-*+]\s+/, '');
+            items.push(`<li>${renderInlineMarkdown(escapeHtml(itemText))}</li>`);
+            i += 1;
+          }
+          html.push(`<ul>${items.join('')}</ul>`);
+          continue;
+        }
+
+        // Ordered list
+        if (/^\d+\.\s+/.test(trimmed)) {
+          const items = [];
+          while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
+            const itemText = lines[i].trim().replace(/^\d+\.\s+/, '');
+            items.push(`<li>${renderInlineMarkdown(escapeHtml(itemText))}</li>`);
+            i += 1;
+          }
+          html.push(`<ol>${items.join('')}</ol>`);
+          continue;
+        }
+
+        // Paragraph (group consecutive plain lines)
+        const paraLines = [];
+        while (
+          i < lines.length &&
+          lines[i].trim() &&
+          !/^(```|#{1,6}\s|>\s?|[-*+]\s+|\d+\.\s+|(-{3,}|\*{3,}|_{3,})$|\|)/.test(lines[i].trim())
+        ) {
+          paraLines.push(renderInlineMarkdown(escapeHtml(lines[i].trim())));
+          i += 1;
+        }
+        html.push(`<p>${paraLines.join(' ')}</p>`);
+      }
+
+      return html.join('\n') || '<p class="text-slate-500">Belum ada konten Markdown.</p>';
+    }
+
+    // ==========================================================================
+    // 6. GITHUB REST API FETCHER + BUILT-IN SNAPSHOT FALLBACK
+    // ==========================================================================
+    async function fetchGitHubJson(url, headers) {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 9000);
+      try {
+        const res = await fetch(url, { headers, signal: controller.signal });
+        return res;
+      } finally {
+        clearTimeout(timeoutId);
+      }
+    }
+
+    async function fetchRepoBundle(repoSlug) {
+      const cfg = getRuntimeConfig();
+      const headers = { Accept: 'application/vnd.github+json' };
+      if (cfg.GITHUB_TOKEN) {
+        headers.Authorization = `Bearer ${cfg.GITHUB_TOKEN}`;
+      }
+
+      const base = `${cfg.GITHUB_API_BASE}/repos/${repoSlug}`;
+      try {
+        const repoRes = await fetchGitHubJson(base, headers);
+        if (!repoRes.ok) {
+          throw new Error(`GitHub API HTTP ${repoRes.status}`);
+        }
+        const repoMeta = await repoRes.json();
+        const defaultBranch = repoMeta.default_branch || 'main';
+
+        const [treeSettled, readmeSettled, langSettled] = await Promise.allSettled([
+          fetchGitHubJson(`${base}/git/trees/${encodeURIComponent(defaultBranch)}?recursive=1`, headers),
+          fetchGitHubJson(`${base}/readme`, headers),
+          fetchGitHubJson(`${base}/languages`, headers),
+        ]);
+
+        let treePaths = [];
+        if (treeSettled.status === 'fulfilled' && treeSettled.value.ok) {
+          const treeJson = await treeSettled.value.json();
+          if (Array.isArray(treeJson.tree)) {
+            treePaths = treeJson.tree.map((node) => node.path).filter(Boolean);
+          }
+        }
+
+        let readmeText = '';
+        if (readmeSettled.status === 'fulfilled' && readmeSettled.value.ok) {
+          const readmeJson = await readmeSettled.value.json();
+          if (readmeJson && readmeJson.content) {
+            readmeText = decodeBase64Utf8(readmeJson.content);
+          }
+        }
+
+        let languages = {};
+        if (langSettled.status === 'fulfilled' && langSettled.value.ok) {
+          languages = (await langSettled.value.json()) || {};
+        }
+
+        return {
+          bundle: { repoMeta, treePaths, readmeText, languages },
+          source: 'live',
+          fallbackReason: '',
+        };
+      } catch (err) {
+        const reason = err && err.message ? err.message : 'Network error';
+        const exactMatchKey = Object.keys(DEMO_SNAPSHOTS).find(
+          (k) => k.toLowerCase() === repoSlug.toLowerCase()
+        );
+        if (exactMatchKey) {
+          return {
+            bundle: structuredClone(DEMO_SNAPSHOTS[exactMatchKey]),
+            source: 'snapshot',
+            fallbackReason: reason,
+          };
+        }
+
+        // Synthesize safe offline baseline for unknown custom slugs when offline
+        const [owner, repoName] = repoSlug.split('/');
+        return {
+          bundle: {
+            repoMeta: {
+              full_name: repoSlug,
+              name: repoName || repoSlug,
+              private: false,
+              html_url: `https://github.com/${repoSlug}`,
+              homepage: '',
+              description: '',
+              topics: [],
+              language: 'Unknown',
+              license: null,
+              default_branch: 'main',
+              stargazers_count: 0,
+              forks_count: 0,
+              pushed_at: new Date().toISOString(),
+              archived: false,
+              fork: false,
+            },
+            treePaths: ['README.md'],
+            readmeText: '',
+            languages: {},
+          },
+          source: 'snapshot',
+          fallbackReason: `${reason} — menampilkan kerangka baseline karena repositori tidak ada di cache preset offline`,
+        };
+      }
+    }
+
+    // ==========================================================================
+    // 7. DETERMINISTIC AUDITOR ENGINE (5 PILLARS x 20 PTS = 100)
+    // ==========================================================================
+    function auditRepository(bundle, targetStatus) {
+      const { repoMeta, treePaths, readmeText, languages } = bundle;
+      const lowerPaths = treePaths.map((p) => p.toLowerCase());
+      const findings = [];
+
+      const addFinding = (severity, pillar, title, detail) => {
+        findings.push({ severity, pillar, title, detail });
+      };
+
+      // --- Pillar 1: Metadata Hygiene (0-20) ---
+      let p1 = 0;
+      const desc = (repoMeta.description || '').trim();
+      if (desc.length >= 20) {
+        p1 += 6;
+        addFinding('PASS', 'Metadata', 'Deskripsi repositori lengkap', `"${desc}"`);
+      } else if (desc.length > 0) {
+        p1 += 3;
+        addFinding('WARN', 'Metadata', 'Deskripsi terlalu singkat', 'Perpanjang deskripsi menjadi 1 kalimat ringkas yang menjelaskan masalah yang diselesaikan.');
+      } else {
+        addFinding('WARN', 'Metadata', 'Deskripsi GitHub masih kosong', 'Tambahkan ringkasan 1 kalimat pada metadata About repositori.');
+      }
+
+      const topics = Array.isArray(repoMeta.topics) ? repoMeta.topics : [];
+      if (topics.length >= 5) {
+        p1 += 6;
+        addFinding('PASS', 'Metadata', `${topics.length} GitHub Topics terpasang`, topics.join(', '));
+      } else if (topics.length >= 1) {
+        p1 += 3;
+        addFinding('WARN', 'Metadata', `Baru ada ${topics.length} Topic`, 'Lengkapi hingga 5–8 topics yang relevan agar mudah ditemukan.');
+      } else {
+        addFinding('WARN', 'Metadata', 'GitHub Topics belum diisi', 'Tambahkan 5–8 topics sesuai tech stack dan domain aplikasi.');
+      }
+
+      const hasLicenseFile = lowerPaths.some((p) => p === 'license' || p === 'license.md' || p === 'license.txt');
+      const spdx = repoMeta.license && repoMeta.license.spdx_id && repoMeta.license.spdx_id !== 'NOASSERTION'
+        ? repoMeta.license.spdx_id
+        : '';
+      if (spdx || hasLicenseFile) {
+        p1 += 5;
+        addFinding('PASS', 'Metadata', `Lisensi terdeteksi (${spdx || 'LICENSE file'})`, 'Standar hak cipta dan penggunaan kode jelas.');
+      } else {
+        addFinding('WARN', 'Metadata', 'File LICENSE belum ditemukan', 'Sertakan lisensi standar (mis. MIT License) kecuali repositori bersifat tertutup/hak cipta khusus.');
+      }
+
+      if (repoMeta.homepage || targetStatus === 'archive' || repoMeta.archived) {
+        p1 += 3;
+      } else {
+        addFinding('WARN', 'Metadata', 'URL Demo / Homepage belum diisi', 'Isi kolom Homepage jika aplikasi web/portofolio ini sudah tayang.');
+      }
+
+      // --- Pillar 2: README Completeness (0-20) ---
+      let p2 = 0;
+      const readme = (readmeText || '').trim();
+      if (readme.length > 0) {
+        p2 += 5;
+      } else {
+        addFinding('CRITICAL', 'README', 'README.md kosong atau tidak ditemukan', 'Buat README.md profesional berbasis struktur kode aktual agar visitor memahami fungsi proyek.');
+      }
+
+      if (readme.length >= 400) {
+        p2 += 4;
+        addFinding('PASS', 'README', 'Panjang dokumentasi memadai', `${readme.length} karakter terdokumentasi.`);
+      } else if (readme.length > 0) {
+        p2 += 1;
+        addFinding('WARN', 'README', 'README sangat minim', `Saat ini hanya ${readme.length} karakter; lengkapi fitur, arsitektur, dan cara setup.`);
+      }
+
+      if (/##+\s*(instal|setup|cara|getting started|run|menjalankan|prasyarat)/i.test(readme)) {
+        p2 += 4;
+      } else if (readme.length > 0) {
+        addFinding('WARN', 'README', 'Bagian Instalasi / Menjalankan Lokal belum ada', 'Tambahkan langkah instalasi yang dapat diikuti secara langsung.');
+      }
+
+      if (/##+\s*(tech|stack|arsitektur|struktur|architecture)/i.test(readme)) {
+        p2 += 4;
+      } else if (readme.length > 0) {
+        addFinding('WARN', 'README', 'Bagian Tech Stack / Struktur Folder belum ada', 'Jelaskan tech stack inti beserta pohon folder penting.');
+      }
+
+      if (/##+\s*(demo|screenshot|tampilan|preview|usage|penggunaan|fitur)/i.test(readme)) {
+        p2 += 3;
+      }
+
+      // --- Pillar 3: Repo Structure & Hygiene (0-20) ---
+      let p3 = 0;
+      const hasGitignore = lowerPaths.some((p) => p === '.gitignore' || p.endsWith('/.gitignore'));
+      if (hasGitignore) {
+        p3 += 7;
+        addFinding('PASS', 'Hygiene', '.gitignore tersedia', 'File build artifact dan environment lokal terlindungi.');
+      } else {
+        addFinding('WARN', 'Hygiene', '.gitignore tidak ditemukan', 'Tambahkan .gitignore sesuai tech stack (node_modules, .env, vendor, dist).');
+      }
+
+      const hasEnvExample = lowerPaths.some((p) => /(^|\/)\.env\.(example|sample|template)$/.test(p));
+      const needsConfig = lowerPaths.some((p) => /(package\.json|composer\.json|requirements\.txt|pyproject\.toml|artisan|docker-compose)/i.test(p));
+      if (hasEnvExample) {
+        p3 += 5;
+        addFinding('PASS', 'Hygiene', 'Template .env.example tersedia', 'Memudahkan developer lain menyiapkan variabel konfigurasi tanpa kredensial asli.');
+      } else if (!needsConfig && treePaths.length > 0) {
+        p3 += 3;
+      } else {
+        addFinding('WARN', 'Hygiene', 'Belum ada .env.example', 'Sediakan template konfigurasi jika aplikasi memerlukan API key atau koneksi database.');
+      }
+
+      const hasManifest = lowerPaths.some((p) => /^(package\.json|composer\.json|requirements\.txt|pyproject\.toml|go\.mod|cargo\.toml|index\.html)$/.test(p));
+      if (hasManifest) {
+        p3 += 4;
+      }
+
+      const hasCleanDocsOrSrc = lowerPaths.some((p) => p.startsWith('src/') || p.startsWith('app/') || p.startsWith('docs/')) || treePaths.length >= 4;
+      if (hasCleanDocsOrSrc) {
+        p3 += 4;
+      }
+
+      // --- Pillar 4: Engineering Signals (0-20) ---
+      let p4 = 0;
+      const hasTestsOrTypes = lowerPaths.some((p) =>
+        /(tsconfig\.json|phpunit\.xml|jest\.config|vitest\.config|pytest\.ini|eslint|__tests__|tests\/|\.test\.|\.spec\.)/.test(p)
+      );
+      if (hasTestsOrTypes) {
+        p4 += 7;
+        addFinding('PASS', 'Engineering', 'Sinyal kualitas kode terdeteksi', 'Ditemukan konfigurasi TypeScript/linting atau direktori pengujian.');
+      } else {
+        addFinding('WARN', 'Engineering', 'Belum ada test suite atau strict type config', 'Pertimbangkan menambahkan unit test atau type-checking dasar.');
+      }
+
+      const hasAutomation = lowerPaths.some((p) =>
+        p.startsWith('.github/workflows/') || p === 'dockerfile' || p.startsWith('docker-compose')
+      );
+      if (hasAutomation) {
+        p4 += 7;
+        addFinding('PASS', 'Engineering', 'CI/CD atau kontainerisasi tersedia', 'Terdeteksi workflow otomatis atau konfigurasi Docker.');
+      }
+
+      const langCount = Object.keys(languages || {}).length;
+      if (langCount > 0 && hasManifest) {
+        p4 += 6;
+      } else if (langCount > 0) {
+        p4 += 3;
+      }
+
+      // --- Pillar 5: Quick Security Scan (20 baseline, deduct on risk) ---
+      let p5 = 20;
+      const trackedEnvFiles = treePaths.filter((p) => /(^|\/)\.env(\.(local|production|prod|mysql|dev))?$/i.test(p));
+      if (trackedEnvFiles.length > 0) {
+        p5 -= 12;
+        addFinding('CRITICAL', 'Security', `File .env ikut ter-track di Git (${trackedEnvFiles.join(', ')})`, 'Hapus dari repo, rotasi kredensial jika sensitif, lalu masukkan .env ke .gitignore.');
+      }
+
+      const dangerousFiles = treePaths.filter((p) =>
+        /(\.pem|\.key|id_rsa|sqlyogtunnel\.php|credentials\.json|service-account.*\.json)$/i.test(p)
+      );
+      if (dangerousFiles.length > 0) {
+        p5 -= 8;
+        addFinding('CRITICAL', 'Security', `File sensitif terdeteksi: ${dangerousFiles.slice(0, 3).join(', ')}`, 'Jangan simpan private key, tunnel DB, atau service account JSON di repositori Git.');
+      }
+
+      const noisyUploadFiles = treePaths.filter((p) =>
+        /(^|\/)(upload|uploads|foto_tamu)\/|\.(bak|zip|sql)$/i.test(p)
+      );
+      if (noisyUploadFiles.length > 0) {
+        p5 -= 4;
+        addFinding('WARN', 'Security', `Berkas upload/dump di repo (${noisyUploadFiles.slice(0, 3).join(', ')})`, 'Pastikan tidak ada lampiran user/dokumen internal atau dump database yang ikut terpublikasi.');
+      }
+
+      const readmeSecretMatch = readme.match(/(AIza[0-9A-Za-z\-_]{20,}|ghp_[0-9A-Za-z]{20,}|BEGIN [A-Z ]*PRIVATE KEY|192\.168\.\d+\.\d+)/);
+      if (readmeSecretMatch) {
+        p5 -= 6;
+        addFinding('CRITICAL', 'Security', 'Pola token/IP internal terlihat di README', `Ditemukan pola sensitif "${readmeSecretMatch[0].slice(0, 18)}...". Ganti dengan placeholder.`);
+      }
+
+      if (p5 === 20) {
+        addFinding('PASS', 'Security', 'Tidak ada file .env / kunci sensitif di tree', 'Pemeriksaan cepat struktur file bersih dari artefak kredensial umum.');
+      }
+
+      p5 = Math.max(0, p5);
+      const totalScore = Math.min(100, Math.max(0, p1 + p2 + p3 + p4 + p5));
+      let grade = 'D';
+      if (totalScore >= 92) grade = 'A+';
+      else if (totalScore >= 85) grade = 'A';
+      else if (totalScore >= 75) grade = 'B';
+      else if (totalScore >= 60) grade = 'C';
+
+      return {
+        totalScore,
+        grade,
+        pillars: [
+          { key: 'metadata', label: 'Metadata Hygiene', score: p1, max: 20 },
+          { key: 'readme', label: 'README Completeness', score: p2, max: 20 },
+          { key: 'hygiene', label: 'Structure & Hygiene', score: p3, max: 20 },
+          { key: 'engineering', label: 'Engineering Signals', score: p4, max: 20 },
+          { key: 'security', label: 'Quick Security Scan', score: p5, max: 20 },
+        ],
+        findings,
+      };
+    }
+
+    // ==========================================================================
+    // 8. STACK INFERENCE + DETERMINISTIC README & METADATA GENERATOR
+    // ==========================================================================
+    function detectTechStack(bundle) {
+      const { repoMeta, treePaths, languages } = bundle;
+      const lower = treePaths.map((p) => p.toLowerCase());
+      const stack = [];
+      const addStack = (name) => {
+        if (!stack.includes(name)) stack.push(name);
+      };
+
+      if (repoMeta.language) addStack(repoMeta.language);
+      Object.keys(languages || {}).slice(0, 4).forEach(addStack);
+
+      if (lower.some((p) => p.includes('vite.config'))) addStack('Vite');
+      if (lower.some((p) => p.includes('tailwind'))) addStack('Tailwind CSS');
+      if (lower.some((p) => p.endsWith('.tsx') || p.endsWith('.jsx'))) addStack('React');
+      if (lower.some((p) => p === 'artisan' || p.includes('composer.json'))) addStack('Laravel / PHP');
+      if (lower.some((p) => p === 'package.json')) addStack('Node.js');
+      if (lower.some((p) => p.includes('firebase'))) addStack('Firebase');
+      if (lower.some((p) => p.includes('.github/workflows/'))) addStack('GitHub Actions');
+      if (lower.some((p) => p === 'dockerfile' || p.startsWith('docker-compose'))) addStack('Docker');
+
+      return stack.length ? stack : ['Web / Software Engineering'];
+    }
+
+    function buildKeyTreePreview(repoName, treePaths) {
+      if (!treePaths.length) {
+        return `${repoName}/\n└── README.md`;
+      }
+      const selected = treePaths.filter((p) => p.split('/').length <= 3).slice(0, 14);
+      const lines = [`${repoName}/`];
+      selected.forEach((p, idx) => {
+        const prefix = idx === selected.length - 1 ? '└── ' : '├── ';
+        lines.push(`${prefix}${p}`);
+      });
+      if (treePaths.length > selected.length) {
+        lines.push(`    ... (${treePaths.length - selected.length} berkas lainnya)`);
+      }
+      return lines.join('\n');
+    }
+
+    function buildInstallCommands(treePaths, lang) {
+      const lower = treePaths.map((p) => p.toLowerCase());
+      const hasPkg = lower.some((p) => p === 'package.json');
+      const hasComposer = lower.some((p) => p === 'composer.json');
+      const hasArtisan = lower.some((p) => p === 'artisan');
+      const hasPy = lower.some((p) => p === 'requirements.txt' || p === 'pyproject.toml');
+      const hasEnvExample = lower.some((p) => p.includes('.env.example'));
+
+      const cmds = [`git clone https://github.com/${appState.repoSlug}.git`, `cd ${(appState.repoSlug.split('/')[1] || 'repo')}`];
+      if (hasEnvExample) {
+        cmds.push('cp .env.example .env');
+      }
+      if (hasComposer) {
+        cmds.push('composer install');
+        if (hasArtisan) cmds.push('php artisan key:generate');
+      }
+      if (hasPkg) {
+        cmds.push('npm install');
+        cmds.push(hasArtisan ? 'npm run build' : 'npm run dev');
+      } else if (hasPy) {
+        cmds.push('pip install -r requirements.txt');
+      } else if (!hasComposer) {
+        cmds.push(lang === 'en' ? '# Open index.html or run via your local web server' : '# Buka index.html atau jalankan lewat web server lokal');
+      }
+      return cmds.join('\n');
+    }
+
+    function generateDeterministicOutputs(bundle, targetStatus, lang) {
+      const { repoMeta, treePaths } = bundle;
+      const repoName = repoMeta.name || appState.repoSlug.split('/')[1] || 'Project';
+      const stack = detectTechStack(bundle);
+      const treePreview = buildKeyTreePreview(repoName, treePaths);
+      const installCmds = buildInstallCommands(treePaths, lang);
+      const spdx = (repoMeta.license && repoMeta.license.spdx_id && repoMeta.license.spdx_id !== 'NOASSERTION')
+        ? repoMeta.license.spdx_id
+        : 'MIT';
+      const baseDesc = (repoMeta.description || '').trim()
+        || (lang === 'en'
+          ? `Modular ${stack[0]} application focused on clean architecture and maintainability.`
+          : `Aplikasi berbasis ${stack[0]} yang terstruktur untuk mendukung otomasi dan keandalan layanan.`);
+
+      const archiveNoteId = targetStatus === 'archive'
+        ? `> [!NOTE]\n> **Arsip Historis:** Repositori ini dipertahankan sebagai rekam jejak pembelajaran teknis menggunakan ${stack.slice(0, 4).join(', ')} dan tidak lagi dikembangkan secara aktif.\n\n`
+        : '';
+      const archiveNoteEn = targetStatus === 'archive'
+        ? `> [!NOTE]\n> **Historical Archive:** This repository is preserved as a learning milestone featuring ${stack.slice(0, 4).join(', ')} and is no longer actively maintained.\n\n`
+        : '';
+
+      const demoLine = repoMeta.homepage
+        ? `- Live Preview: [${repoMeta.homepage}](${repoMeta.homepage})`
+        : lang === 'en'
+          ? '- _Add application screenshot or demo GIF here (`docs/screenshot.png`)._'
+          : '- _Tambahkan tangkapan layar aplikasi atau GIF demo di sini (`docs/screenshot.png`)._';
+
+      const features = [];
+      if (treePaths.some((p) => /workflow|deploy/i.test(p))) {
+        features.push(lang === 'en' ? 'Automated CI/CD deployment workflow via GitHub Actions' : 'Otomatisasi workflow build dan deployment menggunakan GitHub Actions');
+      }
+      if (treePaths.some((p) => /\.env\.example/i.test(p))) {
+        features.push(lang === 'en' ? 'Isolated environment configuration via `.env.example` template' : 'Pemisahan konfigurasi sensitif melalui template `.env.example`');
+      }
+      if (treePaths.some((p) => /components|views|blade|html/i.test(p))) {
+        features.push(lang === 'en' ? 'Modular component & UI structure for responsive rendering' : 'Struktur antarmuka dan komponen modular yang mudah dirawat');
+      }
+      if (!features.length) {
+        features.push(lang === 'en' ? `Core implementation built on ${stack.slice(0, 3).join(', ')}` : `Implementasi inti terstruktur berbasis ${stack.slice(0, 3).join(', ')}`);
+      }
+      features.push(lang === 'en' ? `Clean repository baseline licensed under ${spdx}` : `Standar repositori bersih dengan lisensi ${spdx}`);
+
+      let markdown = '';
+      if (lang === 'en') {
+        markdown = `${archiveNoteEn}# ${repoName}\n\n${baseDesc}\nBuilt around ${stack.slice(0, 4).join(', ')}, structured from actual files present in \`${repoMeta.full_name || appState.repoSlug}\`.\n\n## Key Features\n${features.map((f) => `- ${f}`).join('\n')}\n\n## Tech Stack & Architecture\n- **Primary Stack:** ${stack.join(' · ')}\n- **Repository Visibility:** ${repoMeta.private ? 'Private' : 'Public'}\n\n\`\`\`text\n${treePreview}\n\`\`\`\n\n## Prerequisites & Local Setup\n\`\`\`bash\n${installCmds}\n\`\`\`\n\n## Screenshots / Demo\n${demoLine}\n\n## License\nDistributed under the **${spdx}** License.\n`;
+      } else {
+        markdown = `${archiveNoteId}# ${repoName}\n\n${baseDesc}\nDikembangkan menggunakan ${stack.slice(0, 4).join(', ')} dan disusun langsung berdasarkan struktur kode aktual di \`${repoMeta.full_name || appState.repoSlug}\`.\n\n## Fitur Utama\n${features.map((f) => `- ${f}`).join('\n')}\n\n## Tech Stack & Arsitektur Singkat\n- **Stack Terdeteksi:** ${stack.join(' · ')}\n- **Visibilitas:** ${repoMeta.private ? 'Private' : 'Public'}\n\n\`\`\`text\n${treePreview}\n\`\`\`\n\n## Prasyarat & Menjalankan Lokal\n\`\`\`bash\n${installCmds}\n\`\`\`\n\n## Screenshots / Demo\n${demoLine}\n\n## Lisensi\nDirilis dengan lisensi **${spdx}**.\n`;
+      }
+
+      const rawTopics = new Set(
+        [
+          ...(Array.isArray(repoMeta.topics) ? repoMeta.topics : []),
+          ...stack.map((s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')),
+          targetStatus === 'flagship' ? 'portfolio' : '',
+          targetStatus === 'archive' ? 'archive' : '',
+        ].filter((t) => t && t.length >= 2)
+      );
+
+      const suggestedTopics = Array.from(rawTopics).slice(0, 7);
+      const suggestedDescription = descOrTrim(baseDesc, 155);
+      const commitMessage =
+        `docs(${repoName}): standardize README, hygiene config, and repo metadata\n\n` +
+        `- Document actual modules and local setup steps (${lang.toUpperCase()})\n` +
+        `- Align repository classification (${targetStatus}) and topics metadata`;
+
+      return { markdown, suggestedDescription, suggestedTopics, commitMessage };
+    }
+
+    function descOrTrim(text, maxLen) {
+      const clean = String(text || '').replace(/\s+/g, ' ').trim();
+      if (clean.length <= maxLen) return clean;
+      return `${clean.slice(0, maxLen - 3).trim()}...`;
+    }
+
+    // ==========================================================================
+    // 9. GEMINI AI GENERATOR (OPTIONAL RUNTIME KEY, FALLS BACK DETERMINISTICALLY)
+    // ==========================================================================
+    async function generateWithGemini() {
+      if (!appState.repoBundle || !appState.auditResult) {
+        showToast('Jalankan Audit & Generate terlebih dahulu.');
+        return;
+      }
+
+      const cfg = getRuntimeConfig();
+      if (!cfg.GEMINI_API_KEY) {
+        const det = generateDeterministicOutputs(appState.repoBundle, appState.targetStatus, appState.lang);
+        setMarkdownOutput(det.markdown, 'deterministic');
+        showToast('GEMINI_API_KEY kosong — pakai Deterministic Engine (isi key di API Settings untuk mode AI).');
+        return;
+      }
+
+      el.generateAiBtn.disabled = true;
+      el.generateAiBtnText.textContent = 'Generating AI...';
+
+      const { repoMeta, treePaths, languages } = appState.repoBundle;
+      const prompt = [
+        `Act as a Senior Software Engineer reviewing repository "${repoMeta.full_name}".`,
+        `Write ONLY clean GitHub README.md content in ${appState.lang === 'id' ? 'Indonesian (Bahasa Indonesia)' : 'English'}.`,
+        `Classification: ${appState.targetStatus}.`,
+        `STRICT RULE: Only state files, tech stack, and features backed by the real context below. Do NOT invent unverified features or fake secrets.`,
+        appState.targetStatus === 'archive' ? `Include a > [!NOTE] Historical Archive box right at the top.` : '',
+        `Repository metadata: description="${repoMeta.description || 'none'}", primaryLanguage="${repoMeta.language || 'none'}", license="${(repoMeta.license && repoMeta.license.spdx_id) || 'MIT'}", homepage="${repoMeta.homepage || 'none'}".`,
+        `Languages byte map: ${JSON.stringify(languages || {})}`,
+        `Actual file paths (sample): ${treePaths.slice(0, 35).join(', ')}`,
+        `Audit score: ${appState.auditResult.totalScore}/100. Findings summary: ${appState.auditResult.findings.map((f) => `[${f.severity}] ${f.title}`).join('; ')}`,
+        `Required sections: Title + 2-sentence summary, Key Features, Tech Stack & Architecture (include concise folder tree), Prerequisites & Local Run steps, Screenshots/Demo placeholder, License.`,
+      ].filter(Boolean).join('\n');
+
+      try {
+        const endpoint = `${cfg.GEMINI_ENDPOINT}/${encodeURIComponent(cfg.GEMINI_MODEL)}:generateContent?key=${encodeURIComponent(cfg.GEMINI_API_KEY)}`;
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: { temperature: 0.35 },
+          }),
+        });
+
+        if (!response.ok) {
+          throw new Error(`Gemini API HTTP ${response.status}`);
+        }
+        const data = await response.json();
+        const candidateText = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('\n').trim();
+        if (!candidateText) {
+          throw new Error('Respons Gemini kosong');
+        }
+        // Strip outer markdown fence if model wrapped entire response in ```markdown
+        const cleaned = candidateText.replace(/^```(?:markdown|md)?\n/i, '').replace(/\n```$/, '').trim();
+        setMarkdownOutput(cleaned, 'gemini');
+        showToast('README berhasil dibuat dengan Gemini AI.');
+      } catch (err) {
+        const msg = err && err.message ? err.message : 'Gagal menghubungi Gemini API';
+        showToast(`Mode AI fallback (${msg}) — draft deterministik dipertahankan.`);
+      } finally {
+        el.generateAiBtn.disabled = false;
+        el.generateAiBtnText.textContent = 'Generate with Gemini AI';
+      }
+    }
+
+    // ==========================================================================
+    // 10. UI RENDERING & STATE SYNCHRONIZATION
+    // ==========================================================================
+    function syncHeaderModeIndicators() {
+      const cfg = getRuntimeConfig();
+      if (cfg.GEMINI_API_KEY) {
+        el.modePill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-emerald-500/15 text-emerald-300 border-emerald-500/35';
+        el.modeDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+        el.modeLabel.textContent = `Gemini AI Connected (${cfg.GEMINI_MODEL})`;
+      } else {
+        el.modePill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-amber-500/10 text-amber-300 border-amber-500/30';
+        el.modeDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        el.modeLabel.textContent = 'Deterministic Mode';
+      }
+
+      if (cfg.GITHUB_TOKEN) {
+        el.githubAuthPill.textContent = 'GitHub: Token Active';
+        el.githubAuthPill.className = 'hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono border border-emerald-500/35 bg-emerald-500/10 text-emerald-300';
+      } else {
+        el.githubAuthPill.textContent = 'GitHub: Public API';
+        el.githubAuthPill.className = 'hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono border border-slate-700 bg-slate-800/70 text-slate-300';
+      }
+    }
+
+    function setMarkdownOutput(text, origin) {
+      appState.markdownText = text;
+      appState.draftOrigin = origin;
+      el.rawMarkdownEditor.value = text;
+      el.markdownPreviewEl.innerHTML = renderMarkdownSafe(text);
+
+      const badgeMap = {
+        deterministic: { text: 'Deterministic Draft', cls: 'px-2 py-0.5 rounded bg-slate-800 text-sky-300 border border-slate-700' },
+        gemini: { text: 'Gemini AI Draft', cls: 'px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/35' },
+        original: { text: 'Original Repo README', cls: 'px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/35' },
+        edited: { text: 'Edited Manually', cls: 'px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/35' },
+      };
+      const badge = badgeMap[origin] || badgeMap.deterministic;
+      el.draftOriginBadge.textContent = badge.text;
+      el.draftOriginBadge.className = badge.cls;
+
+      const lines = text ? text.split('\n').length : 0;
+      const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+      const chars = text.length;
+      el.markdownCounters.innerHTML = `<span>${lines} lines</span><span>${words} words</span><span>${chars} chars</span>`;
+    }
+
+    function renderAuditPane() {
+      const { repoBundle, auditResult, dataSource, fallbackReason } = appState;
+      if (!repoBundle || !auditResult) return;
+
+      const { repoMeta, treePaths } = repoBundle;
+      el.repoTitle.textContent = repoMeta.full_name || appState.repoSlug;
+      el.repoVisibilityBadge.textContent = repoMeta.private ? 'Private' : 'Public';
+      el.repoDescriptionDisplay.textContent = repoMeta.description || '(Deskripsi repositori belum diisi di GitHub)';
+
+      // Banner
+      if (dataSource === 'snapshot') {
+        el.statusBanner.className = 'rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-2 text-amber-200';
+        el.statusBannerIcon.textContent = '⚠';
+        el.statusBannerText.textContent = `Fallback Demo Snapshot Aktif (${fallbackReason}). Audit tetap berjalan deterministik.`;
+        el.retryLiveBtn.classList.remove('hidden');
+        el.statusBanner.classList.remove('hidden');
+        el.sourceBadge.textContent = 'Sumber: Offline / Fallback Snapshot';
+      } else {
+        el.statusBanner.classList.add('hidden');
+        el.retryLiveBtn.classList.add('hidden');
+        el.sourceBadge.textContent = `Sumber: GitHub REST API (${treePaths.length} items)`;
+      }
+
+      // Score & Grade coloring
+      el.totalScoreValue.textContent = String(auditResult.totalScore);
+      el.gradeBadge.textContent = auditResult.grade;
+      let gradeCls = 'border-rose-500/40 bg-rose-500/15 text-rose-300';
+      if (auditResult.totalScore >= 85) gradeCls = 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300';
+      else if (auditResult.totalScore >= 70) gradeCls = 'border-sky-500/40 bg-sky-500/15 text-sky-300';
+      else if (auditResult.totalScore >= 55) gradeCls = 'border-amber-500/40 bg-amber-500/15 text-amber-300';
+      el.gradeBadge.className = `w-10 h-10 rounded-lg flex items-center justify-center font-mono font-bold text-base border ${gradeCls}`;
+
+      // Meta chips
+      const licenseLabel = (repoMeta.license && repoMeta.license.spdx_id && repoMeta.license.spdx_id !== 'NOASSERTION')
+        ? repoMeta.license.spdx_id
+        : 'None';
+      el.repoMetaChips.innerHTML = `
+        <span class="px-2 py-1 rounded-md bg-canvas border border-borderline">Lang: ${escapeHtml(repoMeta.language || 'Unknown')}</span>
+        <span class="px-2 py-1 rounded-md bg-canvas border border-borderline">Stars: ${Number(repoMeta.stargazers_count || 0)}</span>
+        <span class="px-2 py-1 rounded-md bg-canvas border border-borderline">License: ${escapeHtml(licenseLabel)}</span>
+        <span class="px-2 py-1 rounded-md bg-canvas border border-borderline">Files: ${treePaths.length}</span>
+      `;
+
+      // Pillars
+      el.pillarsContainer.innerHTML = auditResult.pillars.map((p) => {
+        const pct = Math.round((p.score / p.max) * 100);
+        const barColor = pct >= 80 ? 'bg-emerald-400' : pct >= 55 ? 'bg-sky-400' : 'bg-amber-400';
+        return `
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-slate-300 font-medium">${escapeHtml(p.label)}</span>
+              <span class="font-mono text-slate-300">${p.score}<span class="text-slate-500">/${p.max}</span></span>
+            </div>
+            <div class="h-2 w-full rounded-full bg-canvas border border-borderline overflow-hidden">
+              <div class="h-full ${barColor} transition-all duration-300" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Severity counts
+      const counts = { CRITICAL: 0, WARN: 0, PASS: 0 };
+      auditResult.findings.forEach((f) => {
+        if (counts[f.severity] !== undefined) counts[f.severity] += 1;
+      });
+      el.severityCounts.innerHTML = `
+        <span class="px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30">${counts.CRITICAL} CRIT</span>
+        <span class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">${counts.WARN} WARN</span>
+        <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">${counts.PASS} PASS</span>
+      `;
+
+      // Checklist items
+      const sevStyles = {
+        CRITICAL: 'border-rose-500/35 bg-rose-500/10 text-rose-300',
+        WARN: 'border-amber-500/35 bg-amber-500/10 text-amber-300',
+        PASS: 'border-emerald-500/30 bg-emerald-500/5 text-emerald-300',
+      };
+      const orderWeight = { CRITICAL: 0, WARN: 1, PASS: 2 };
+      const sortedFindings = [...auditResult.findings].sort((a, b) => orderWeight[a.severity] - orderWeight[b.severity]);
+
+      el.findingsList.innerHTML = sortedFindings.map((f) => `
+        <div class="rounded-lg border border-borderline bg-canvas p-3 space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-slate-200">${escapeHtml(f.title)}</span>
+            <span class="px-1.5 py-0.5 rounded text-[10px] font-mono border ${sevStyles[f.severity] || ''}">${escapeHtml(f.severity)}</span>
+          </div>
+          <p class="text-[11px] text-slate-400 leading-relaxed">${escapeHtml(f.detail)}</p>
+        </div>
+      `).join('');
+
+      // Original README button visibility
+      if (repoBundle.readmeText && repoBundle.readmeText.trim()) {
+        el.restoreOrigReadmeBtn.classList.remove('hidden');
+      } else {
+        el.restoreOrigReadmeBtn.classList.add('hidden');
+      }
+
+      // Metadata & Commit tab
+      el.suggestedDescriptionEl.textContent = appState.metadataDraft.description;
+      el.suggestedTopicsEl.innerHTML = appState.metadataDraft.topics
+        .map((topic) => `<span class="px-2.5 py-1 rounded-full text-xs font-mono bg-sky-500/10 text-sky-300 border border-sky-400/30">${escapeHtml(topic)}</span>`)
+        .join('');
+      el.suggestedCommitEl.textContent = appState.metadataDraft.commitMessage;
+    }
+
+    async function runAuditPipeline() {
+      const slug = normalizeRepoSlug(el.repoInput.value);
+      if (!slug) {
+        showToast('Masukkan nama repositori valid dengan format owner/repo.');
+        el.repoInput.focus();
+        return;
+      }
+
+      appState.repoSlug = slug;
+      el.repoInput.value = slug;
+      appState.targetStatus = el.statusSelect.value;
+      appState.isLoading = true;
+      el.auditBtn.disabled = true;
+      el.auditSpinner.classList.remove('hidden');
+      el.auditBtnText.textContent = 'Auditing...';
+
+      const fetched = await fetchRepoBundle(slug);
+      appState.repoBundle = fetched.bundle;
+      appState.dataSource = fetched.source;
+      appState.fallbackReason = fetched.fallbackReason;
+      appState.auditResult = auditRepository(fetched.bundle, appState.targetStatus);
+
+      const generated = generateDeterministicOutputs(fetched.bundle, appState.targetStatus, appState.lang);
+      appState.metadataDraft = {
+        description: generated.suggestedDescription,
+        topics: generated.suggestedTopics,
+        commitMessage: generated.commitMessage,
+      };
+      setMarkdownOutput(generated.markdown, 'deterministic');
+      renderAuditPane();
+
+      appState.isLoading = false;
+      el.auditBtn.disabled = false;
+      el.auditSpinner.classList.add('hidden');
+      el.auditBtnText.textContent = 'Audit & Generate';
+    }
+
+    // ==========================================================================
+    // 11. EVENT LISTENERS & INITIAL BOOTSTRAP
+    // ==========================================================================
+    document.querySelectorAll('.preset-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        el.repoInput.value = btn.dataset.preset;
+        runAuditPipeline();
+      });
+    });
+
+    const syncLangButtons = () => {
+      const activeCls = 'py-2 rounded-md text-xs font-semibold transition-colors bg-sky-500/20 text-sky-300 border border-sky-400/40';
+      const inactiveCls = 'py-2 rounded-md text-xs font-semibold transition-colors text-slate-400 hover:text-slate-200 border border-transparent';
+      el.langIdBtn.className = appState.lang === 'id' ? activeCls : inactiveCls;
+      el.langEnBtn.className = appState.lang === 'en' ? activeCls : inactiveCls;
+    };
+
+    [el.langIdBtn, el.langEnBtn].forEach((btn) => {
+      btn.addEventListener('click', () => {
+        appState.lang = btn.dataset.lang;
+        syncLangButtons();
+        if (appState.repoBundle) {
+          const generated = generateDeterministicOutputs(appState.repoBundle, appState.targetStatus, appState.lang);
+          appState.metadataDraft = {
+            description: generated.suggestedDescription,
+            topics: generated.suggestedTopics,
+            commitMessage: generated.commitMessage,
+          };
+          setMarkdownOutput(generated.markdown, 'deterministic');
+          renderAuditPane();
+        }
+      });
+    });
+
+    el.statusSelect.addEventListener('change', () => {
+      appState.targetStatus = el.statusSelect.value;
+      if (appState.repoBundle) {
+        appState.auditResult = auditRepository(appState.repoBundle, appState.targetStatus);
+        const generated = generateDeterministicOutputs(appState.repoBundle, appState.targetStatus, appState.lang);
+        appState.metadataDraft = {
+          description: generated.suggestedDescription,
+          topics: generated.suggestedTopics,
+          commitMessage: generated.commitMessage,
+        };
+        setMarkdownOutput(generated.markdown, 'deterministic');
+        renderAuditPane();
+      }
+    });
+
+    document.querySelectorAll('.studio-tab').forEach((tabBtn) => {
+      tabBtn.addEventListener('click', () => {
+        const target = tabBtn.dataset.tab;
+        appState.activeTab = target;
+        document.querySelectorAll('.studio-tab').forEach((b) => {
+          const isActive = b.dataset.tab === target;
+          b.className = isActive
+            ? 'studio-tab px-3 py-1.5 rounded-md text-xs font-medium bg-sky-500/20 text-sky-300 border border-sky-400/35'
+            : 'studio-tab px-3 py-1.5 rounded-md text-xs font-medium text-slate-400 hover:text-slate-200 border border-transparent';
+        });
+        document.querySelectorAll('.tab-panel').forEach((panel) => {
+          panel.classList.toggle('hidden', panel.id !== `tab-${target}`);
+        });
+      });
+    });
+
+    el.rawMarkdownEditor.addEventListener('input', () => {
+      setMarkdownOutput(el.rawMarkdownEditor.value, 'edited');
+    });
+
+    el.restoreOrigReadmeBtn.addEventListener('click', () => {
+      if (appState.repoBundle && appState.repoBundle.readmeText) {
+        setMarkdownOutput(appState.repoBundle.readmeText, 'original');
+        showToast('Menampilkan README.md asli repositori.');
+      }
+    });
+
+    el.auditBtn.addEventListener('click', runAuditPipeline);
+    el.retryLiveBtn.addEventListener('click', runAuditPipeline);
+    el.generateAiBtn.addEventListener('click', generateWithGemini);
+
+    el.copyMdBtn.addEventListener('click', () => copyText(appState.markdownText, 'Markdown'));
+    el.copyDescBtn.addEventListener('click', () => copyText(appState.metadataDraft.description, 'Description'));
+    el.copyTopicsBtn.addEventListener('click', () => copyText(appState.metadataDraft.topics.join(', '), 'Topics'));
+    el.copyCommitBtn.addEventListener('click', () => copyText(appState.metadataDraft.commitMessage, 'Commit message'));
+
+    el.downloadMdBtn.addEventListener('click', () => {
+      const blob = new Blob([appState.markdownText], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'README.md';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Mengunduh README.md');
+    });
+
+    el.exportJsonBtn.addEventListener('click', () => {
+      if (!appState.auditResult) return;
+      const payload = {
+        repo: appState.repoSlug,
+        auditedAt: new Date().toISOString(),
+        dataSource: appState.dataSource,
+        targetStatus: appState.targetStatus,
+        language: appState.lang,
+        score: appState.auditResult.totalScore,
+        grade: appState.auditResult.grade,
+        pillars: appState.auditResult.pillars,
+        findings: appState.auditResult.findings,
+        suggestedMetadata: {
+          description: appState.metadataDraft.description,
+          topics: appState.metadataDraft.topics,
+        },
+        conventionalCommit: appState.metadataDraft.commitMessage,
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const fileSlug = appState.repoSlug.replace(/[^a-zA-Z0-9_-]+/g, '-');
+      a.download = `repolens-audit-${fileSlug}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Mengunduh laporan audit JSON');
+    });
+
+    // Settings modal handlers
+    function openSettingsModal() {
+      const cfg = getRuntimeConfig();
+      el.cfgGeminiKey.value = cfg.GEMINI_API_KEY;
+      el.cfgGeminiModel.value = cfg.GEMINI_MODEL;
+      el.cfgGithubToken.value = cfg.GITHUB_TOKEN;
+      el.cfgGeminiEndpoint.value = cfg.GEMINI_ENDPOINT;
+      el.settingsModal.classList.remove('hidden');
+      el.cfgGeminiKey.focus();
+    }
+
+    function closeSettingsModal() {
+      el.settingsModal.classList.add('hidden');
+    }
+
+    el.openSettingsBtn.addEventListener('click', openSettingsModal);
+    el.closeSettingsBtn.addEventListener('click', closeSettingsModal);
+    el.cancelSettingsBtn.addEventListener('click', closeSettingsModal);
+    el.settingsModal.addEventListener('click', (evt) => {
+      if (evt.target === el.settingsModal) closeSettingsModal();
+    });
+
+    el.settingsForm.addEventListener('submit', (evt) => {
+      evt.preventDefault();
+      try {
+        window.sessionStorage.setItem(SESSION_KEYS.GEMINI_API_KEY, el.cfgGeminiKey.value.trim());
+        window.sessionStorage.setItem(SESSION_KEYS.GEMINI_MODEL, el.cfgGeminiModel.value.trim() || APP_CONFIG.GEMINI_MODEL);
+        window.sessionStorage.setItem(SESSION_KEYS.GITHUB_TOKEN, el.cfgGithubToken.value.trim());
+        window.sessionStorage.setItem(SESSION_KEYS.GEMINI_ENDPOINT, el.cfgGeminiEndpoint.value.trim() || APP_CONFIG.GEMINI_ENDPOINT);
+      } catch (_) {
+        showToast('SessionStorage tidak tersedia di context browser ini.');
+        return;
+      }
+      syncHeaderModeIndicators();
+      closeSettingsModal();
+      showToast('Konfigurasi runtime disimpan ke sessionStorage.');
+    });
+
+    el.clearSessionCfgBtn.addEventListener('click', () => {
+      try {
+        Object.values(SESSION_KEYS).forEach((k) => window.sessionStorage.removeItem(k));
+      } catch (_) {}
+      el.cfgGeminiKey.value = '';
+      el.cfgGithubToken.value = '';
+      el.cfgGeminiModel.value = APP_CONFIG.GEMINI_MODEL;
+      el.cfgGeminiEndpoint.value = APP_CONFIG.GEMINI_ENDPOINT;
+      syncHeaderModeIndicators();
+      showToast('Session key berhasil dihapus.');
+    });
+
+    // Global keyboard shortcuts (Ctrl+Enter or Cmd+Enter to run Audit, Esc closes modal)
+    document.addEventListener('keydown', (evt) => {
+      if (evt.key === 'Escape' && !el.settingsModal.classList.contains('hidden')) {
+        closeSettingsModal();
+      } else if ((evt.ctrlKey || evt.metaKey) && evt.key === 'Enter') {
+        evt.preventDefault();
+        runAuditPipeline();
+      }
+    });
+
+    el.repoInput.addEventListener('keydown', (evt) => {
+      if (evt.key === 'Enter') {
+        evt.preventDefault();
+        runAuditPipeline();
+      }
+    });
+
+    // Boot
+    el.repoInput.value = APP_CONFIG.DEFAULT_REPO;
+    syncHeaderModeIndicators();
+    syncLangButtons();
+    runAuditPipeline();
+  </script>
+</body>
+</html>
